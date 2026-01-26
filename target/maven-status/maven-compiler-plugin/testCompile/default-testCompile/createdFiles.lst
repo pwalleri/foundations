@@ -1,3 +1,5 @@
+com\foundations\guard\NoDuplicateJaxRsRoutesTest.class
+com\foundations\guard\ApiLockedPathsTest.class
 com\foundations\unit\JwtServiceTest.class
 com\foundations\unit\PasswordServiceTest.class
 com\foundations\it\FlywayMigrationTest.class
