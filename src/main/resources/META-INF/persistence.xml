@@ -1,27 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<persistence version="3.0"
-             xmlns="https://jakarta.ee/xml/ns/persistence">
-
-  <persistence-unit name="foundationsPU" transaction-type="JTA">
-
-    <jta-data-source>jdbc/foundationsDS</jta-data-source>
-
-    <!-- 👇 Explicit entity discovery -->
-    <exclude-unlisted-classes>false</exclude-unlisted-classes>
-
-    <!-- 👇 Safe default while platform is growing -->
-    <shared-cache-mode>NONE</shared-cache-mode>
-
+<persistence version="3.0" xmlns="https://jakarta.ee/xml/ns/persistence" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_0.xsd">
+  <persistence-unit name="maildockPU" transaction-type="JTA">
+    <jta-data-source>jdbc/MailDockDS</jta-data-source>
     <properties>
-      <property name="jakarta.persistence.schema-generation.database.action"
-                value="none"/>
-
-      <property name="eclipselink.logging.level"
-                value="WARNING"/>
-
-      <property name="eclipselink.logging.parameters"
-                value="true"/>
+      <property name="jakarta.persistence.schema-generation.database.action" value="none"/>
+      <property name="eclipselink.logging.level" value="WARNING"/>
     </properties>
-
   </persistence-unit>
 </persistence>
