@@ -7,13 +7,17 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
+import jakarta.ws.rs.core.Context;
 
 import java.util.*;
+import com.foundations.audit.AuditContext;
 
 @Path("/auth")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -92,4 +96,41 @@ public class AuthResource {
                 .build())
                 .build();
     }
+
+    @GET
+    @Path("/me")
+    public Response me(@Context SecurityContext sc) {
+        if (sc == null || sc.getUserPrincipal() == null) {
+            return Response.status(401).entity(Json.createObjectBuilder()
+                    .add("error", "UNAUTHORIZED")
+                    .build()).build();
+        }
+
+        String email = sc.getUserPrincipal().getName();
+
+        var roles = Json.createArrayBuilder();
+        String org = null;
+
+        if (sc.getUserPrincipal() instanceof com.foundations.security.AuthPrincipal ap) {
+            org = ap.orgId() == null ? null : ap.orgId().toString();
+            for (String r : ap.roles()) {
+                roles.add(r);
+            }
+        } else {
+            // fallback: we only know role checks via SecurityContext
+            for (String r : new String[]{"ORG_ADMIN","MANAGER","MAIL_CLERK","AUDITOR"}) {
+                if (sc.isUserInRole(r)) roles.add(r);
+            }
+            org = AuditContext.orgId() == null ? null : AuditContext.orgId().toString();
+        }
+
+        JsonObject json = Json.createObjectBuilder()
+                .add("email", email)
+                .add("orgId", org == null ? JsonValue.NULL : Json.createValue(org))
+                .add("roles", roles)
+                .build();
+
+        return Response.ok(json).build();
+    }
+
 }

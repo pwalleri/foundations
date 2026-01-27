@@ -44,6 +44,7 @@ public class JwtAuthFilter implements ContainerRequestFilter {
             List<String> roles = (List<String>) claims.getClaim("roles");
 
             AuthPrincipal principal = new AuthPrincipal(userId, orgId, claims.getSubject(), roles == null ? List.of() : roles);
+            AuditContext.setActor(principal.userId(), principal.orgId(), principal.getName());
 
             SecurityContext sc = new SecurityContext() {
                 @Override public Principal getUserPrincipal() { return principal; }
