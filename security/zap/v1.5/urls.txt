@@ -1,0 +1,7 @@
+http://localhost:8080/maildock/api/health
+http://localhost:8080/maildock/api/ready
+http://localhost:8080/maildock/api/auth/me
+http://localhost:8080/maildock/api/parcels
+http://localhost:8080/maildock/api/analytics/dwell
+http://localhost:8080/maildock/api/analytics/volume
+http://localhost:8080/maildock/api/analytics/bottlenecks
