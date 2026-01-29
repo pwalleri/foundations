@@ -1,0 +1,8 @@
+-- Ensure MAIL_CLERK role exists and demo admin has it.
+
+INSERT INTO roles(name) VALUES ('MAIL_CLERK')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_roles(user_id, role_name)
+VALUES ('11111111-1111-1111-1111-111111111111', 'MAIL_CLERK')
+ON CONFLICT DO NOTHING;

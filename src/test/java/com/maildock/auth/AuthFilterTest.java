@@ -2,8 +2,8 @@ package com.maildock.auth;
 
 import com.maildock.audit.AuditContext;
 import com.maildock.security.AuthPrincipal;
-import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +32,7 @@ public class AuthFilterTest {
         principal = new AuthPrincipal();
         audit = new AuditContext();
 
-        // ✅ Constructor injection (NO reflection)
+        // ✅ constructor injection (no reflection, no CDI tricks)
         filter = new AuthFilter(jwt, principal, audit);
     }
 
@@ -45,7 +45,9 @@ public class AuthFilterTest {
         when(uri.getPath()).thenReturn("auth/login");
 
         assertDoesNotThrow(() -> filter.filter(ctx));
+
         verify(ctx, never()).getHeaderString("Authorization");
+        verify(ctx, never()).abortWith(any());
         verify(ctx, never()).setSecurityContext(any());
     }
 
@@ -58,10 +60,17 @@ public class AuthFilterTest {
         when(uri.getPath()).thenReturn("auth/me");
         when(ctx.getHeaderString("Authorization")).thenReturn(null);
 
-        WebApplicationException ex =
-                assertThrows(WebApplicationException.class, () -> filter.filter(ctx));
+        ArgumentCaptor<Response> responseCaptor =
+                ArgumentCaptor.forClass(Response.class);
 
-        assertEquals(401, ex.getResponse().getStatus());
+        assertDoesNotThrow(() -> filter.filter(ctx));
+
+        verify(ctx).abortWith(responseCaptor.capture());
+
+        Response r = responseCaptor.getValue();
+        assertEquals(401, r.getStatus());
+        assertEquals("application/json", r.getMediaType().toString());
+        assertEquals("{\"error\":\"UNAUTHORIZED\"}", r.getEntity());
     }
 
     @Test
@@ -86,12 +95,16 @@ public class AuthFilterTest {
 
         assertDoesNotThrow(() -> filter.filter(ctx));
 
-        // principal + audit context populated
+        // principal populated
         assertEquals("admin@demo.com", principal.getEmail());
         assertTrue(principal.getRoles().contains("ORG_ADMIN"));
+        assertTrue(principal.getRoles().contains("AUDITOR"));
+
+        // audit context populated
         assertEquals("admin@demo.com", audit.getActorEmail());
         assertNotNull(audit.getActorRoles());
 
+        // security context bound
         verify(ctx).setSecurityContext(scCap.capture());
         SecurityContext sc = scCap.getValue();
 

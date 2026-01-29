@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MailDock</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 24px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    label { display:block; margin-top: 8px; }
+    input, button, textarea { width: 100%; padding: 10px; margin-top: 6px; }
+    button { cursor: pointer; }
+    pre { background: #f7f7f7; padding: 12px; border-radius: 8px; overflow: auto; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>MailDock</h1>
+  <p><small>Quick local UI for operators/dev testing (v1.3).</small></p>
+
+  <div class="card">
+    <h2>Status</h2>
+    <button id="btnStatus">Check /health + /ready</button>
+    <pre id="statusOut">(click “Check”)</pre>
+  </div>
+
+  <div class="card">
+    <h2>Login</h2>
+    <label>Tenant Id (UUID)</label>
+    <input id="tenantId" value="00000000-0000-0000-0000-000000000001" />
+    <label>Email</label>
+    <input id="email" value="admin@demo.com" />
+    <label>Password</label>
+    <input id="password" type="password" value="admin123" />
+    <button id="btnLogin">Login</button>
+    <pre id="loginOut"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Who am I?</h2>
+    <button id="btnMe">GET /auth/me</button>
+    <pre id="meOut"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Create Parcel</h2>
+    <label>Carrier</label>
+    <input id="carrier" value="UPS" />
+    <button id="btnCreateParcel">POST /parcels</button>
+    <pre id="parcelOut"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Parcels</h2>
+    <p><small>Use the last created parcel id (auto-filled) or paste one manually.</small></p>
+
+    <label>Parcel Id (UUID)</label>
+    <input id="parcelId" placeholder="e.g. f533b029-5400-4d0f-9d53-f0e00a6f7d49" />
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0;">
+      <button id="btnListParcels">GET /parcels</button>
+      <button id="btnGetParcel">GET /parcels/{id}</button>
+      <button id="btnDeliver">POST /parcels/{id}/deliver</button>
+    </div>
+
+    <label>Picked Up By (optional)</label>
+    <input id="pickedUpBy" placeholder="Resident name / signature" />
+    <button id="btnPickup">POST /parcels/{id}/pickup</button>
+
+    <button id="btnEvents" style="margin-top:8px;">GET /parcels/{id}/events</button>
+    <pre id="parcelsOut"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Notifications</h2>
+    <button id="btnNotifications">GET /notifications</button>
+    <pre id="notifOut"></pre>
+  </div>
+
+  <div class="card">
+    <h2>Metrics</h2>
+    <button id="btnMetrics">GET /metrics</button>
+    <pre id="metricsOut"></pre>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

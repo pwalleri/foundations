@@ -1,10 +1,12 @@
 package com.maildock.auth;
 
 import com.maildock.audit.AuditContext;
+import com.maildock.metrics.MetricsService;
 import com.maildock.security.AuthPrincipal;
+import io.jsonwebtoken.Claims;
 import jakarta.annotation.Priority;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
-import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.core.Response;
@@ -14,66 +16,82 @@ import jakarta.ws.rs.ext.Provider;
 import java.util.List;
 
 @Provider
-@Priority(Priorities.AUTHENTICATION)
+@Priority(Priorities.AUTHENTICATION) // runs AFTER TenantFilter, BEFORE container auth
 public class AuthFilter implements ContainerRequestFilter {
 
     /**
      * NOTE: Intentionally non-final so unit tests can inject via reflection
      * (CDI will inject in-container).
      */
+    @Inject
     JwtService jwt;
+
+    @Inject
     AuthPrincipal principal;
+
+    @Inject
     AuditContext auditContext;
 
-    // Constructor injection (CDI-friendly + testable)
+    @Inject
+    MetricsService metrics;
+
+    // CDI-friendly constructor
+    @Inject
     public AuthFilter(JwtService jwt, AuthPrincipal principal, AuditContext auditContext) {
         this.jwt = jwt;
         this.principal = principal;
         this.auditContext = auditContext;
     }
 
-    // No-arg constructor for CDI proxies / frameworks
+    // No-arg constructor for CDI proxies
     public AuthFilter() {
-        // CDI / tests will set fields
     }
 
     @Override
     public void filter(ContainerRequestContext ctx) {
         String path = ctx.getUriInfo().getPath();
 
-        // Allow login endpoint
         // Allow unauthenticated endpoints
-if (path.startsWith("auth/login")
-        || path.startsWith("health")
-        || path.startsWith("ready")) {
-    return;
-}
-
-
-        String auth = ctx.getHeaderString("Authorization");
-        if (auth == null || auth.isBlank()) {
-            // Keep it standard JAX-RS; unit tests provide RuntimeDelegate via test deps.
-            throw new WebApplicationException("Missing Authorization header", Response.Status.UNAUTHORIZED);
+        if (path.startsWith("auth/login")
+                || path.startsWith("health")
+                || path.startsWith("ready")) {
+            return;
         }
 
-        if (!auth.startsWith("Bearer ")) {
-            throw new WebApplicationException("Invalid Authorization header", Response.Status.UNAUTHORIZED);
+        String auth = ctx.getHeaderString("Authorization");
+        if (auth == null || !auth.startsWith("Bearer ")) {
+            if (metrics != null) metrics.inc("auth_failures_total");
+            abort(ctx);
+            return;
         }
 
         String token = auth.substring("Bearer ".length());
-        var claims = jwt.parse(token);
 
+        Claims claims;
+        try {
+            claims = jwt.parse(token);
+        } catch (Exception e) {
+            abort(ctx);
+            return;
+        }
+
+        // Populate principal
         principal.setEmail(claims.getSubject());
 
         @SuppressWarnings("unchecked")
         List<String> roles = claims.get("roles", List.class);
         principal.setRoles(roles != null ? roles : List.of());
 
+        if (metrics != null) metrics.inc("auth_success_total");
+
+        // Populate audit context
         auditContext.setActorEmail(principal.getEmail());
         auditContext.setActorRoles(principal.getRoles());
 
+        // Bind SecurityContext (Jakarta EE standard)
         SecurityContext existing = ctx.getSecurityContext();
         ctx.setSecurityContext(new SecurityContext() {
+
             @Override
             public java.security.Principal getUserPrincipal() {
                 return () -> principal.getEmail();
@@ -94,5 +112,15 @@ if (path.startsWith("auth/login")
                 return "Bearer";
             }
         });
+    }
+
+    private void abort(ContainerRequestContext ctx) {
+        if (metrics != null) {
+            metrics.inc("auth_failures_total");
+        }
+        ctx.abortWith(Response.status(Response.Status.UNAUTHORIZED)
+                .type("application/json")
+                .entity("{\"error\":\"UNAUTHORIZED\"}")
+                .build());
     }
 }
