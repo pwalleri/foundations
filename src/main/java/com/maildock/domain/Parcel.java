@@ -81,11 +81,32 @@ public class Parcel {
     public OffsetDateTime getPickedUpAt() { return pickedUpAt; }
 
     public void markDelivered() {
+        // Allowed transition: RECEIVED -> DELIVERED
+        // Idempotent: DELIVERED -> DELIVERED
+        // Disallowed: PICKED_UP -> DELIVERED
+        if ("PICKED_UP".equals(this.status)) {
+            throw new IllegalStateException("Cannot deliver a picked-up parcel");
+        }
+        if ("DELIVERED".equals(this.status)) {
+            return; // idempotent
+        }
+        if (!"RECEIVED".equals(this.status)) {
+            throw new IllegalStateException("Cannot deliver parcel in state: " + this.status);
+        }
         this.status = "DELIVERED";
         this.deliveredAt = OffsetDateTime.now();
     }
 
     public void markPickedUp() {
+        // Allowed transition: DELIVERED -> PICKED_UP
+        // Idempotent: PICKED_UP -> PICKED_UP
+        // Disallowed: RECEIVED -> PICKED_UP
+        if ("PICKED_UP".equals(this.status)) {
+            return; // idempotent
+        }
+        if (!"DELIVERED".equals(this.status)) {
+            throw new IllegalStateException("Cannot pick up parcel in state: " + this.status);
+        }
         this.status = "PICKED_UP";
         this.pickedUpAt = OffsetDateTime.now();
     }

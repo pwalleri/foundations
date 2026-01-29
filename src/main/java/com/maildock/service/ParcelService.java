@@ -1,10 +1,12 @@
 package com.maildock.service;
 
 import com.maildock.audit.AuditContext;
+import com.maildock.audit.AuditService;
 import com.maildock.domain.Parcel;
 import com.maildock.domain.ParcelEvent;
 import com.maildock.metrics.MetricsService;
 import com.maildock.notifications.NotificationService;
+import jakarta.json.Json;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -24,6 +26,9 @@ public class ParcelService {
     private AuditContext audit;
 
     @Inject
+    private AuditService auditService;
+
+    @Inject
     private MetricsService metrics;
 
     @Inject
@@ -37,11 +42,37 @@ public class ParcelService {
         Parcel parcel = new Parcel(carrier, recipient, trackingNumber);
         em.persist(parcel);
 
-        recordEvent(
-            parcel.getId(),
-            "PARCEL_RECEIVED",
-            "{\"carrier\":\"" + carrier + "\"}"
-        );
+        String data = Json.createObjectBuilder()
+                .add("carrier", carrier)
+                .add("recipient", recipient)
+                .add("trackingNumber", trackingNumber == null ? "" : trackingNumber)
+                .build()
+                .toString();
+
+        recordEvent(parcel.getId(), "PARCEL_RECEIVED", data);
+
+        if (auditService != null) {
+            auditService.log(new AuditService.AuditEvent(
+                    java.util.UUID.randomUUID(),
+                    null,
+                    audit.getCorrelationId(),
+                    audit.getActorEmail(),
+                    audit.getActorRoles(),
+                    "PARCEL_RECEIVED",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    Json.createObjectBuilder()
+                            .add("parcelId", parcel.getId().toString())
+                            .add("carrier", carrier)
+                            .add("recipient", recipient)
+                            .add("trackingNumber", trackingNumber == null ? "" : trackingNumber)
+                            .build()
+                            .toString()
+            ));
+        }
 
         if (metrics != null) {
             metrics.inc("parcels_created_total");
@@ -71,20 +102,40 @@ public class ParcelService {
             throw new IllegalArgumentException("Parcel not found");
         }
 
+        String before = parcel.getStatus();
         parcel.markDelivered();
 
-        recordEvent(
-            parcelId,
-            "PARCEL_DELIVERED",
-            "{}"
-        );
+        // Only record side effects if the state actually changed.
+        if (!before.equals(parcel.getStatus())) {
+            recordEvent(parcelId, "PARCEL_DELIVERED", "{}");
 
-        if (metrics != null) {
-            metrics.inc("parcels_delivered_total");
-        }
+            if (auditService != null) {
+                auditService.log(new AuditService.AuditEvent(
+                        java.util.UUID.randomUUID(),
+                        null,
+                        audit.getCorrelationId(),
+                        audit.getActorEmail(),
+                        audit.getActorRoles(),
+                        "PARCEL_DELIVERED",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        Json.createObjectBuilder()
+                                .add("parcelId", parcelId.toString())
+                                .build()
+                                .toString()
+                ));
+            }
 
-        if (notifications != null) {
-            notifications.enqueueParcelDelivered(parcel);
+            if (metrics != null) {
+                metrics.inc("parcels_delivered_total");
+            }
+
+            if (notifications != null) {
+                notifications.enqueueParcelDelivered(parcel);
+            }
         }
     }
 
@@ -95,22 +146,45 @@ public class ParcelService {
             throw new IllegalArgumentException("Parcel not found");
         }
 
+        String before = parcel.getStatus();
         parcel.markPickedUp();
 
-        String safeName = pickedUpBy == null ? "" : pickedUpBy.trim();
-        // Store as JSON text to keep the event table schema simple.
-        String data = safeName.isEmpty()
-                ? "{}"
-                : ("{\"pickedUpBy\":\"" + safeName.replace("\"", "'") + "\"}");
+        // Only record side effects if the state actually changed.
+        if (!before.equals(parcel.getStatus())) {
+            String safeName = pickedUpBy == null ? "" : pickedUpBy.trim();
+            String data = safeName.isEmpty()
+                    ? "{}"
+                    : Json.createObjectBuilder()
+                        .add("pickedUpBy", safeName)
+                        .build()
+                        .toString();
 
-        recordEvent(
-            parcelId,
-            "PARCEL_PICKED_UP",
-            data
-        );
+            recordEvent(parcelId, "PARCEL_PICKED_UP", data);
 
-        if (metrics != null) {
-            metrics.inc("parcels_picked_up_total");
+            if (auditService != null) {
+                auditService.log(new AuditService.AuditEvent(
+                        java.util.UUID.randomUUID(),
+                        null,
+                        audit.getCorrelationId(),
+                        audit.getActorEmail(),
+                        audit.getActorRoles(),
+                        "PARCEL_PICKED_UP",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        Json.createObjectBuilder()
+                                .add("parcelId", parcelId.toString())
+                                .add("pickedUpBy", safeName)
+                                .build()
+                                .toString()
+                ));
+            }
+
+            if (metrics != null) {
+                metrics.inc("parcels_picked_up_total");
+            }
         }
     }
 
